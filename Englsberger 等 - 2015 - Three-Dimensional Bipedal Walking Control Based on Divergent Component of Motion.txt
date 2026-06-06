@@ -1,0 +1,907 @@
+IEEE TRANSACTIONS ON ROBOTICS, VOL. 31, NO. 2, APRIL 2015                                                                                                        355
+
+
+
+
+   Three-Dimensional Bipedal Walking Control Based
+          on Divergent Component of Motion
+                                        Johannes Englsberger, Christian Ott, and Alin Albu-Schäffer
+
+
+   Abstract—In this paper, the concept of divergent component of
+motion (DCM, also called “Capture Point”) is extended to 3-D.
+We introduce the “Enhanced Centroidal Moment Pivot point”
+(eCMP) and the “Virtual Repellent Point” (VRP), which allow
+for the encoding of both direction and magnitude of the external
+forces and the total force (i.e., external plus gravitational forces)
+acting on the robot. Based on eCMP, VRP, and DCM, we present
+methods for real-time planning and tracking control of DCM tra-
+jectories in 3-D. The basic DCM trajectory generator is extended to
+produce continuous leg force profiles and to facilitate the use of toe-
+off motion during double support. The robustness of the proposed
+control framework is thoroughly examined, and its capabilities are
+verified both in simulations and experiments.
+  Index Terms—Bipedal robots, capture point, divergent
+component of motion, rough terrain, walking control.                                 Fig. 1. Left: DCM as point in 3-D space. Right: Atlas robot [5] walking over
+                                                                                     hilly ground in Gazebo simulation (during DARPA’s VRC).
+                             I. INTRODUCTION
+      HE basic challenge in robotic locomotion is how to ma-
+T     neuver the robot’s center of mass (CoM) through space.
+The dynamics of the CoM motion is decoupled from the rest of
+                                                                                     Pendulum (LIP) model [3] follows this idea, its torque-free base
+                                                                                     joint being the mentioned focus point. Using (1) and the hori-
+                                                                                     zontal LIP acceleration ẍxy = z −pg
+                                                                                                                            (xxy − pxy ) [4], the total
+                                                                                                                          z
+the robot dynamics [1], [2] and is only affected by gravitational                    3-D force acting on the CoM can be expressed as
+force F g and external forces F ext (Newton’s second law):                                      ⎡      ⎤                                ⎡          ⎤
+                                                                                                    0                                     x − px
+                   1     1                     1                                                ⎢      ⎥      mg                   mg ⎢            ⎥
+            ẍ =     F =   (F g + F ext )= g +   F ext                        (1)      F LIP = ⎣ 0 ⎦ +              (x − p) =           ⎣ y − py ⎦
+                   m     m                     m                                                            z − pz               z − pz
+                                                                                                  −mg                                        0
+where m is the robot’s total mass, ẍ = [ẍ ÿ z̈]T is the CoM                                                   F ext
+acceleration, g = [0 0 − g]T is the gravitational accelera-                                           Fg
+tion vector, and g is the gravitational constant. There exists an                                                                                     (2)
+infinite number of time-transient total forces F (t) for which                       where x = [x y z]T and p = [px py pz ]T denote CoM posi-
+the CoM moves from an initial point x0 in space to a final                           tion and LIP base joint coordinates. The vertical components
+point xend . The main problem regarding bipedal locomotion                           of F g and F ext cancel each other so that z̈ = 0 holds. Note:
+is that, in order to be physically feasible, the external forces                     the term zm    g
+                                                                                                   −p z is constant. Due to torque-free base and point
+acting on the robot have to pass through the base of support                         mass assumption, all forces pass through CoM and LIP base
+(e.g., convex hull of robot’s stance feet). A standard tracking                      joint, i.e., the latter can be seen as a focus point of all external
+controller which aims at achieving a control force of the form                       forces. For walking control, the Zero Moment Point (ZMP, [6])
+F = kp (xd − x) + kd (ẋd − ẋ) + mẍd disregards this physi-                        is often assumed to be equivalent to the LIP base joint p and is
+cal constraint. One idea to solve this feasibility problem is the                    designed to be within the foot. In a real robot, resulting ZMPs
+following: Instead of checking if the external forces intersect                      generally deviate from the planned focus points due to model
+the base of support, a point of intersection (focus of all lines                     inaccuracies, but often not far enough to make the robot tilt and
+of action of external forces) is designed and related to a corre-                    fall. This way, preplanning a feasible set of focus points (e.g.,
+lating force via an appropriate force law. The Linear Inverted                       ZMPs) is a successful method for bipedal gait generation and
+                                                                                     control: Mitobe et al. [7] obtain smooth robot CoM manipu-
+   Manuscript received December 5, 2014; accepted February 6, 2015. Date             lation based on real-time ZMP control. Stephens and Atkeson
+of publication March 18, 2015; date of current version April 2, 2015. This
+paper was recommended for publication by Associate Editor P.-B. Wieber and           [8] present a Model Predictive Control (MPC) method for step
+Editor A. Kheddar upon evaluation of the reviewers’ comments. This work              adjustment and push recovery. Wieber [9] proposes a trajectory
+was supported by the Initiative and Networking Fund of Helmholtz Association         free linear MPC scheme, allowing for compensation of strong
+through a Helmholtz Young Investigators Group under Grant VH-NG-808.
+   The authors are with the Institute of Robotics and Mechatronics, Ger-             perturbations. Nishiwaki and Kagami [10] generate dynamically
+man Aerospace Center (DLR), 82234 Wessling, Germany (e-mail: Johannes.               stable walking patterns by frequently updating a preview con-
+englsberger@dlr.de; christian.ott@dlr.de; Alin.Albu-Schaeffer@dlr.de).               troller. Sugihara [11] introduces the Best COM-ZMP Regulator
+   Color versions of one or more of the figures in this paper are available online
+at http://ieeexplore.ieee.org.                                                       facilitating step adjustment of bipedal robots. Kajita et al. [12]
+   Digital Object Identifier 10.1109/TRO.2015.2405592                                demonstrate walking on uneven pavement.
+                          1552-3098 © 2015 IEEE. Personal use is permitted, but republication/redistribution requires IEEE permission.
+Authorized licensed use limited to:
+                                 SeeJapan  Advanced Institute of Sciencestandards/publications/rights/index.html
+                                     http://www.ieee.org/publications    and Tech. Downloaded on June 06,2026 forat 07:40:37 UTC from IEEE Xplore. Restrictions apply.
+                                                                                                                     more information.
+  356                                                                                             IEEE TRANSACTIONS ON ROBOTICS, VOL. 31, NO. 2, APRIL 2015
+
+
+
+     Several previous works [13]–[21] propose to split the CoM                                                II. FUNDAMENTALS
+  dynamics into a stable and an unstable part. The state variable
+                                                                                   A. Divergent Component of Motion
+  related to the unstable part of the dynamics has been referred
+  to as “(instantaneous) Capture Point” by Pratt and Koolen et al.                   Motivated by the performance of Capture Point control in
+  [14]–[16], “Extrapolated Center of Mass” by Hof et al. [13],                     [18] and [19] and by the definition of the Capture Point (or 2-D
+  and “Divergent Component of Motion” (DCM) by Takenaka                            DCM) in [14] and [17], we introduced the 3-D DCM in [22]
+  et al. [17]. Motivated by the works of Pratt et al., in [18] and
+  [19] we had used the term “Capture Point” for the DCM. Yet in                                                    ξ = x + bẋ                                (3)
+  [22], we depicted a significant difference between the Capture
+                                                                                   where ξ = [ξx , ξy , ξz ]T is the DCM, x = [x, y, z]T and ẋ =
+  Point (point on the ground where the robot has to step to come
+                                                                                   [ẋ, ẏ, ż]T are the CoM position and velocity and b is the time-
+  to a stop asymptotically) and the DCM, as the DCM is not
+                                                                                   constant of the DCM dynamics. Note the similarity of (3) to the
+  restricted to the ground plane, but is a point in 3-D [see Fig. 1
+                                                                                   state transformation that Slotine and Li [26] use for adaptive
+  (left)]. For 2-D considerations (constant CoM height), Capture
+                                                                                   control. In contrast with the definition of the Capture Point in
+  Point and DCM (projected to floor) are equivalent, but not
+                                                                                   [13]–[19], in (3), the DCM is defined as a point at a certain
+  for 3-D.
+                                                                                   distance in front of the CoM (see Fig. 1), i.e., it is generally
+     The use of the LIP model for bipedal walking control is typ-
+                                                                                   not located on the ground. By reordering (3), we can derive the
+  ically restricted to horizontal motions of the CoM (z = const).
+                                                                                   CoM dynamics
+  This motivates the derivation of methods, which are not limited
+  to constant CoM and floor height. Kajita et al. [4] introduce the                                                  1
+  3-D LIP Mode, which constrains the CoM to be on a (not neces-                                                ẋ = − (x − ξ).                                (4)
+                                                                                                                     b
+  sarily horizontal) plane. They present experiments for walking
+  on spiral stairs. Zhao and Sentis [23] introduce the Prismatic                   This shows that the CoM has a stable first-order dynamics for
+  Inverted Pendulum dynamics and solve it numerically to allow                     b > 0 (i.e., it follows the DCM). By differentiating (3) and
+  for 3-D foot placement planning on uneven ground surfaces.                       inserting (4) and (1), we find the DCM dynamics
+  Yet, lateral foot-placement cannot be predefined, but depends                                                 1   1   b
+  on the sagittal dynamics. Also, the method is restricted to ground                                      ξ̇ = − x + ξ + F .                                  (5)
+                                                                                                                b   b   m
+  surfaces with laterally constant heights.
+     In [22], we presented a method for bipedal gait planning and                  This shows that F directly influences the DCM dynamics.
+  control on uneven terrain that overcomes the aforementioned                         Remark 1: Due to the linearity of a general (multibody)
+  restrictions. Yet, that method leads to discontinuous desired                    robot’s CoM dynamics (1), the equations and control laws, de-
+  leg forces and thus desired joint torques, which can cause per-                  rived in this and all following sections, hold for general free-
+  turbations in the actuation system. Therefore, we propose a                      floating robot models and not only for simplified models, such
+  method for generating continuous double support (CDS) tra-                       as telescopic or LIP.
+  jectories, which—similar to the “Multi-Contact Transitions” in
+  [23]—results in smooth Enhanced Centroidal Moment Pivot                          B. Enhanced Centroidal Moment Pivot Point
+  point (eCMP) and related leg force profiles. The use of toe-
+  off motion facilitates energy efficient [24] and human-like [25]                    Generally, a robot is subject to gravity and external forces.
+  walking. Thus, we extend the CDS trajectory generator to a                       As proposed in Section I, we design external forces being ap-
+  heel-to-toe (HT) trajectory generator, in which the eCMP is                      propriate for the locomotion task while fulfilling the feasibility
+  shifted from heel to toe during single support (SS). This al-                    constraint (CoP in base of support). To simplify this design pro-
+  lows for early toe-off motions, increasing the maximum achiev-                   cess, we make use of a force-to-point transformation similar as
+  able step length and height. Additionally, in this paper, we ex-                 in the LIP model. Remember that the term zm      g
+                                                                                                                                  −p z in (2) is con-
+  tend the study from [22] by a robustness analysis of the DCM                     stant. This motivates the encoding of external forces in a simple
+  tracking controller with respect to CoM error, constant exter-                   repelling force law (linear dependence), based on the difference
+  nal perturbation force, mass estimation error, and unknown                       of the CoM and the so-called eCMP:
+  force lag.                                                                                                 F ext = s (x − r ecmp )                          (6)
+     The paper is organized as follows. In Section II, we introduce
+  the 3-D DCM, the eCMP, and VRP, which the proposed control                       where s > 0 is a constant, which we determine later. The eCMP
+  framework is based on. In Section III, we provide methods for                    is closely related to the CMP [27] but not restricted to the foot
+  DCM trajectory generation, which are extended in Section IV to                   plane or ground surface. This allows for encoding of not only the
+  produce continuous double support (CDS) and heel-to-toe (HT)                     direction of the sum of external forces, but also its magnitude.
+  transitions. We present a method for 3-D DCM tracking control                    The CMP is located at the intersection of the line between CoM
+  in Section V and analyze its robustness in Section VI. Section                   and eCMP with the ground surface (see Fig. 2). The total force
+  VII outlines a feasible mapping of the desired control forces. In                acting on the CoM is
+  Section VIII, we describe various simulations and experiments.
+  Section IX concludes the paper.                                                                F = F ext + F g = s (x − r ecmp ) + mg.                      (7)
+
+
+Authorized licensed use limited to: Japan Advanced Institute of Science and Tech. Downloaded on June 06,2026 at 07:40:37 UTC from IEEE Xplore. Restrictions apply.
+ENGLSBERGER et al.: THREE-DIMENSIONAL BIPEDAL WALKING CONTROL BASED ON DIVERGENT COMPONENT OF MOTION                                                              357
+
+
+
+
+Fig. 2. Force encoding via eCMP and VRP. The figure shows a planar example
+case. The eCMP encodes the external forces F ext via (17). The VRP encodes           Fig. 3. Point correlations for general robot dynamics. The CMP is found at
+the sum of all forces (gravity and external forces) F via (18) and is located at a   the intersection of the line CoM-to-eCMP with the ground. The line of action
+vertical offset Δz vrp above the eCMP. Note that by means of appropriate scaling     la c t of the external force can be shifted by means of a torque τ around the CoM
+(length of force arrow equals Δzvrp /(mg) times force magnitude), the force          so that the CoP does generally not coincide with the CMP.
+vectors can geometrically be related to corresponding point distances [compare
+with (17)] and (18).                                                                 With (7), (10), and (11), we find the correlation between the
+                                                                                     total force F acting on the CoM and the VRP as
+Inserting (7) into (5), we find the DCM dynamics
+                                                                                                                       m
+                    bs 1            1   bs                                                                      F =       (x − r vrp ) .                        (13)
+            ξ̇ =      −           x+ ξ−    r ecmp + b g.                      (8)                                      b2
+                    m   b           b   m
+                                                                                     We find that the VRP encodes the effects of gravity and all
+This shows that the states x and ξ are in general coupled. How-                      external forces in a single point.
+ever, by choosing s = bm2 , we can decouple the DCM dynamics
+from the CoM dynamics:                                                               D. Fundamental Results
+                              1    1                                                    In the following, we summarize the results of the pre-
+                       ξ̇ =     ξ − r ecm p + b g.                            (9)
+                              b    b                                                 vious sections and give some comments on the parameter
+This decoupling of the DCM dynamics from the CoM dynam-                              choice. In our control framework, we use the vertical off-
+ics is crucial for our controller design (see Section V), which                      set Δzvrp > 0 between eCMP and VRP as a design vari-
+only stabilizes the unstable DCM dynamics while leaving the                          able. It can be approximately interpreted as average height of
+naturally stable CoM dynamics unaffected. The equation for the                       the CoM over the ground and is chosen based on kinematic
+sum of external forces becomes                                                       considerations. In the whole
+                                                                                                                paper, the DCM time constant
+                             m                                                       can be substituted by b = Δzvrp /g. The DCM definition
+                     F ext = 2 (x − r ecmp ).              (10)                      becomes
+                             b                                                                                   
+   Remark 2: To emphasize the generality of the concept of                                               ξ = x + Δzvrp /g ẋ                   (14)
+eCMP, we use the term “external force” (F ext ) throughout the
+paper. For bipedal locomotion, this term may be replaced by                          and the DCM dynamics (12) finally becomes
+“leg force” (F leg ) without further adaptions.                                                              
+                                                                                                                 g
+                                                                                                        ξ̇ =          (ξ − r vrp ).          (15)
+                                                                                                               Δzvrp
+C. Virtual Repellent Point                                                                 
+   To simplify (9) even more, we introduce the so-called Virtual                     Since g/Δzvrp > 0, the DCM has an unstable first-order dy-
+Repellent Point (VRP) as                                                             namics (it is “pushed” by the VRP), whereas the CoM follows
+                                                                                     the DCM with the stable first-order dynamics
+                             T                          T
+ r vrp = r ecmp + 0 0 b2 g       = r ecmp + 0 0 Δzvrp .                                                        
+                                                                                                                    g
+                                                           (11)                                         ẋ = −           (x − ξ).            (16)
+                                                                                                                 Δzvrp
+The x- and y-components of the eCMP and the VRP are equal.
+Their vertical components zecmp and zvrp differ by Δzvrp = b2 g.                     The eCMP encodes the external forces acting on the
+With (11), we rewrite the DCM dynamics as                                            robot
+                                     1                                                                    mg
+                              ξ̇ =     (ξ − r vrp ).                        (12)                 F ext =       (x − r ecm p ).     (17)
+                                     b                                                                   Δzvrp
+
+Authorized licensed use limited to: Japan Advanced Institute of Science and Tech. Downloaded on June 06,2026 at 07:40:37 UTC from IEEE Xplore. Restrictions apply.
+  358                                                                                             IEEE TRANSACTIONS ON ROBOTICS, VOL. 31, NO. 2, APRIL 2015
+
+
+
+
+  Fig. 4. For planning, the eCMP is designed to coincide with the point foot (or   Fig. 5. Planning of DCM trajectory over rough terrain. Note that both the DCM
+  foot center) which along with the assumption L̇ = 0 leads to a constant focus    reference trajectory (bold blue lines) and the resulting CoM trajectory (green
+  point, through which all force lines pass.                                       curve) are 3-D, i.e., not constrained to a horizontal plane (see also Fig. 15). The
+                                                                                   CoM “automatically” follows the DCM from its initial position x0 to the final
+                                                                                   equilibrium point rvrp, d , N .
+  Note: in steady state (i.e., x = ξ = r vrp = r ecm p +
+  [0 0 Δzvrp ]T ), F ext = [0 0 mg] simply compensates for
+  gravity. Finally, the VRP encodes the total force (gravity plus                  To find the desired DCM trajectory from given VRPs, the
+  external forces) via                                                             method presented in [19] is extended to 3-D. For a constant
+                             mg                                                    VRP, the solution of (15) is
+                       F =       (x − r vrp ).               (18)                                                        
+                           Δzvrp                                                                                                   g
+                                                                                                                                          t
+                                                                                                   ξ(t) = r vrp + e             Δ z vrp
+                                                                                                                                              (ξ 0 − r vrp )                     (20)
+  Fig. 2 displays these results graphically, while Fig. 3 clarifies
+  the correlations between the eCMP, the CMP, and the CoP for                      where ξ 0 = ξ(0). The “internal” step time t is reset at the begin-
+  general (bipedal) robot dynamics.                                                ning of each step, i.e., t ∈ [0, tstep,i ] (tstep,i is the duration of the
+                                                                                   ith step). With (20) and the constant desired VRPs from (19),
+        III. GENERATION OF NOMINAL DIVERGENT COMPONENT                             we find the desired DCM locations at the end of each step (see
+                      OF MOTION REFERENCE
+                                                                                   Fig. 5) via recursion:
+                                                                                                                                                       
+                                                                                                                                                              g
+                                                                                                                                                   −                 t step, i
+      Section II provided all tools that are necessary to design a                          ξd,eos,i−1 = ξd,ini,i = r vrp,d,i + e                          Δ z vrp
+
+  method to (online) plan and track a desired DCM trajectory in
+  3-D. For planning, we first make the following assumptions:                                                               × (ξ d,eos,i − r vrp,d,i ).                          (21)
+      1) A1: robot’s feet are point feet (corresponding to foot cen-               ξd,ini,i is the ith initial desired DCM. For planning, we assume
+            ters if robot has finite-sized feet).                                  that the DCM will come to a stop over the final previewed foot
+      2) A2: changes in angular momentum L are zero (L̇ = 0).                      position, i.e., ξ d,eos,N −1 = r v r p,d,N . All ξ d,eos,i are computed
+      3) A3: instantaneous transitions between left and right SS                   via (21). Now, based on (20), the reference trajectories for the
+            phases [no double support (DS)].                                       DCM position (bold blue lines in Fig. 5) can be computed as
+      4) A4: no impacts during support transitions.                                                               
+                                                                                                                         g
+  Note: These assumptions are purely used to facilitate the plan-                                                                (t−t step, i )
+                                                                                       ξ d,i (t) = r vrp,d,i + e      Δ z vrp
+                                                                                                                                     (ξ d,eos,i − r vrp,d,i ).
+  ning process. In particular, they do not affect the feedback con-                                                                                         (22)
+  troller or robustness analysis in Sections V and VI.                             The corresponding DCM velocity trajectories are found via
+      We start our planning process, by placing a set of N foot posi-              derivation of (22)
+  tions r f ,i (where i ∈ {1, . . . , N }) on a 3-D ground-surface (see                                     
+  Fig. 5). To comply with the assumptions A1 and A2, we choose                                         g         g
+                                                                                                                      (t−t step, i )
+                                                                                       ξ̇ d,i (t) =         e Δ z vrp                (ξ d,eos,i − r vrp,d,i ).
+  r f ,i , eCMP and CoP (see Fig. 4) to be coincident for planning.                                   Δzvrp
+  This way the corresponding forces always pass through both                                                                                                (23)
+  CoM and planned foot positions r f ,i . This leads to a constant                 That way all future desired DCM trajectories (i.e., for i =
+  CoP in case of no perturbations. A desired DCM trajectory                        1 . . . N ) can be computed. Yet, our feedback controller (see
+  can now be derived as follows: First, given a desired eCMP-to-                   Section V) only takes the DCM reference of the current step
+  VRP height difference Δzvrp , we find the corresponding desired                  into account. Thus, we evaluate (22) and (23) only for i = 1
+  VRPs (see Fig. 5) with (11) as                                                   (index “1” always indicates the current step).
+                                                      T                             In practice, we limit ourselves to the use of the current
+                     r vrp,d,i = r f ,i + 0 0 Δzvrp .              (19)            (r vrp,d,1 ) and next three desired VRPs (r vrp,d,2 , r vrp,d,3 ,
+Authorized licensed use limited to: Japan Advanced Institute of Science and Tech. Downloaded on June 06,2026 at 07:40:37 UTC from IEEE Xplore. Restrictions apply.
+ENGLSBERGER et al.: THREE-DIMENSIONAL BIPEDAL WALKING CONTROL BASED ON DIVERGENT COMPONENT OF MOTION                                                                359
+
+
+
+
+                                                                                  Fig. 7.   Full support polygon and TOSP.
+
+
+                                                                                  of eCMP and corresponding external forces during DS. For
+                                                                                  a desired DCM position and velocity, the correlating VRP is
+                                                                                  obtained from (15) as
+                                                                                                                 
+                                                                                                                   Δzvrp
+                                                                                                     r vrp = ξ −         ξ̇.             (24)
+                                                                                                                    g
+                                                                                  This means that a reference trajectory with continuous DCM
+                                                                                  position and velocity results in a continuous VRP trajectory and
+                                                                                  corresponding continuous eCMP [see (11)] and external force
+Fig. 6. CDS (left) and HT (including CDS; right) DCM reference trajectories.      [see (17)] trajectories. This motivates the use of a third-order
+Depicted for three previewed future footsteps.
+                                                                                  polynomial interpolation to “round” the edges of the preliminary
+                                                                                  DCM reference trajectory (corresponding to smooth transition
+and r vrp,d,4 ) to calculate the DCM tracking reference (see                      during DS). Given a desired DS duration tDS , the idea is to
+Fig. 6 ). This reduces the computational effort while the de-                     compute two points
+viation from a trajectory generated with all future VRPs is                                                           
+                                                                                                                             g
+                                                                                                                  −                 Δ t DS, i n i
+marginal.                                                                            ξ iniDS,i = r vrp,i−1 + e               (ξ ini,i − r vrp,i−1 )
+                                                                                                                          Δ z vrp
+
+
+   Remark 3: The most significant property of the DCM trajec-                                                                                    (25)
+tories derived in this section is that they correspond to constant                (“iniDS” stands for “initial double support”) and
+                                                                                                                
+CoPs (e.g., in foot centers), such that the resulting force profiles                                                   g
+                                                                                                                              Δ t DS, end
+are likely to be feasible. Since the natural DCM dynamics is                           ξ eoDS,i = r vrp,i + e       Δ z vrp
+                                                                                                                                            (ξ ini,i − r vrp,i )   (26)
+unstable, it needs to be stabilized (see Section V).                              (“eoDS” stands for “end of double support”) on the preliminary
+                                                                                  DCM trajectory [see Fig. 6 (left)], where the DCM would be
+     IV. CONTINUOUS DOUBLE SUPPORT AND HEEL-TO-TOE                                ΔtDS,ini = αDS,ini tDS before and ΔtDS,end = (1 − αDS,ini ) tDS
+                    TRAJECTORIES [28]                                             after the instantaneous support transition. In this study, we chose
+                                                                                  the parameter αDS,ini as 0.5. ξ iniDS,i and ξ eoDS,i (and the corre-
+A. Continuous Double Support Trajectories                                         sponding DCM velocities) are used as boundary conditions for
+   The planning method presented in Section III is very pow-                      the interpolation polynomial.
+erful, as it allows for the design of walking trajectories over                      For initial and final DCM position and velocity boundary
+unstructured (3-D) ground surfaces in real time. Yet, as it                       conditions, a polynomial parameter matrix can be found as1
+primarily only considers single support phases (and instanta-                             ⎡                                         ⎤⎡ T ⎤
+                                                                                              2/Ts3    1/Ts2 −2/Ts3 1/Ts2                ξ ini
+neous transitions between them), there is the drawback of a                               ⎢                                         ⎥ ⎢         ⎥
+discontinuous VRP (and eCMP) reference and thus discon-                                   ⎢ −3/Ts2 −2/Ts 3/Ts2 −1/Ts ⎥⎢                     T ⎥
+                                                                                                                                      ⎢ ξ̇ ini ⎥
+                                                                                    P =⎢  ⎢                                         ⎥ ⎢ T ⎥, (27)
+tinuous desired external forces at the support transitions (see
+                                                                                          ⎣ 0            1           0         0 ⎥  ⎦⎢⎣ ξ end ⎦
+                                                                                                                                                ⎥
+Fext in Fig. 9). This leads to discontinuities in the commanded
+joint torques, which can be unfeasible for a physical robot due                                 1        0           0         0        ξ̇ Tend
+to its limited actuator dynamics and might excite unmodeled                       where Ts denotes the total duration of the transition and
+structural elasticities. This motivates the derivation of DCM                     [ξ ini , ξ̇ ini , ξ end , ξ̇ end ]T are the boundary conditions on the ini-
+trajectories that lead to continuous eCMP (and correspond-                        tial and final DCM position and velocity. With P , for any time
+ing external force) transitions. Therefore, we use a walking                      t ∈ [0, Ts ] the DCM position and velocity can be computed as
+state machine (see Section IV-C) and consider the anticipated                                            T            3                
+DS phases for the generation of a modified DCM reference                                                    ξ (t)            t   t2 t 1
+                                                                                                                       =                    P           (28)
+trajectory.                                                                                                 ξ̇ T (t)        3t2 2t 1 0
+   Fig. 6 (left) shows the outline used for the generation of DCM
+trajectories with continuous double support (CDS) transitions.                    where t denotes the time in the current state (see Section IV-C).
+The CDS trajectory generation builds on the method proposed                       This polynomial interpolation [using ξ iniDS,i , ξ eoDS,i , and the
+in Section III, which leads to a zigzag trajectory (light blue lines              corresponding DCM velocities as boundary conditions in (27)]
+in Fig. 5). The edges around the initial DCMs ξ ini,i are now
+“rounded” (turquoise curves in Fig. 6) to guarantee continuity                      1 The transpose denotes a row vector.
+
+
+Authorized licensed use limited to: Japan Advanced Institute of Science and Tech. Downloaded on June 06,2026 at 07:40:37 UTC from IEEE Xplore. Restrictions apply.
+  360                                                                                                      IEEE TRANSACTIONS ON ROBOTICS, VOL. 31, NO. 2, APRIL 2015
+
+
+
+
+  Fig. 8.   Walking state machine: state ∈ [Stance, IT, SS, DS], state durations: T IT , T SS , T DS .
+
+  is used during DS (turquoise curves in Fig. 6). The VRP, eCMP,                           positions can be computed via
+  and Fext can be computed via (24), (11), and (17).                                                                                             
+                                                                                                                                                        g
+                                                                                                                                             −                 Δ t DS, i n i
+     During SS, exponential interpolation (22) is used (light blue                                        ξiniDS,i = r vrp,T ,i−1 + e                Δ z vrp
+
+  line segments). Fig. 6 (left) also shows the continuous VRP
+  trajectories (r vrp (t), pink curves) during DS. During SS, the                                                         ×(ξini,HT,i − r vrp,T,i−1 )                          (29)
+                                                                                                                                         
+  VRP positions r vrp,i are constant. Note that Fig. 6 shows a top                                                                              g
+                                                                                                                                             Δ z vrp    Δ t DS, e n d
+  view of the trajectories. Yet, just like in Fig. 5, the resulting                                       ξeoDS,i = r vrp,H ,i + e
+  DCM, VRP, and eCMP trajectories are 3-D in general.                                                                     ×(ξini,HT,i − r vrp,H,i ).                           (30)
+
+                                                                                           ξ iniDS,i , ξ eoDS,i and the according DCM velocities as used as
+  B. Continuous Heel-to-Toe Trajectories                                                   boundary conditions in (27) to compute the polynomial param-
+     When a walking robot is restricted to full foot support (no toe-                      eters for the DS phases. Unlike in Section IV-A, the SS DCM
+  off) during DS, its maximum step length and height is limited.                           reference trajectory is not computed via exponential interpola-
+  This is mainly due to singularities related to the stretched knee                        tion (22) but again via the polynomial interpolation (28) with
+  of the hind leg in the end of DS. To overcome this problem, a                            ξeoDS,i−1 as initial and ξiniDS,i as final boundary condition in
+  robot can use its toes or allow the rear foot to tilt around its front                   (27), which results in the light blue curves in Fig. 6 (right). The
+  edge. This “toe-off” motion leads to an increased effective hind                         pink curves illustrate the continuous VRP transitions during SS
+  leg length during DS. While the singularity problem is eased, a                          (from r vrp,H,i to r v r p,T,i ) and DS (from r vrp,T,i to r vrp,H,i+1 ).
+  toe-off introduces a new problem: To avoid tilting of the robot’s                            The following table gives an overview on the use of the inter-
+  feet, the desired CoP has to stay inside the base of support. Dur-                       polation methods in the different trajectory generators.
+  ing toe-off, the support polygon is instantaneously decreased to
+  the “toe-off support polygon” (TOSP, see Fig. 7). For the DCM
+                                                                                                            Trajectory generator        DCM interpolation method
+  reference generation, we assume the eCMP to coincide with the
+  CoP (i.e., no torques around CoM considered, see Figs. 3 and 4).                                       discontinuous                        exponential (22)
+  Thus, if the reference eCMP lies outside the TOSP, it has to be                                        conti. DS    double support          polynomial (28)
+                                                                                                                       single support         exponential (22)
+  projected to it, resulting in a discontinuous eCMP. In our method                                      HT           double support          polynomial (28)
+  for CDS (see Section IV-A), the eCMP trajectories start from                                                         single support         polynomial (28)
+  the foot-centers (see r eCM P,ini,CDS in Fig. 7), such that it takes
+  comparably long until the eCMP reaches the TOSP. In this sec-                               Remark 4: The nominal eCMP computed from the DCM
+  tion, we propose a heel-to-toe (HT) shift of the eCMP during                             references in Sections IV-A and IV-B is not guaranteed to lie
+  SS to achieve an earlier entry of the corresponding eCMP in                              within the (BoS). A nominal eCMP outside the BoS increases
+  the TOSP so that the robot can start its toe-off motion earlier.                         the likelihood of infeasible desired forces and thus the need for
+  Therefore, we consider two eCMPs—one close to the heel and                               feasible force mapping (see Section VII).
+  one close to the toe—instead of only one central eCMP for each
+  foot. As before, the corresponding heel- and toe-VRPs (r vrp,H ,i
+  and r vrp,T ,i ) are Δzvrp above the heel- and toe-eCMPs. Instead                        C. Walking State Machine
+  of one central VRP in each foot, we now use both heel- and toe-                             We use a walking state machine (see Fig. 8) to keep track of
+  VRPs in each foot to first derive the preliminary DCM trajectory                         and thoroughly switch between walking states and provide the
+  [dark blue lines in Fig. 6 (right)], assuming instantaneous tran-                        DCM interpolators with the necessary inputs (such as previewed
+  sitions. As in Section III, this is done via backward recursion                          foot positions and the current time in state t). In total, we dis-
+  (21), starting with the final previewed toe-VRP and iterating                            tinguish four states: stance, initial transfer (IT), SS, DS. Stance
+  backward in time over all heel- and toe-VRPs until the current                           can be seen as the robot idle state, where no walking trajectories
+  one. That way, all future initial HT DCMs ξ ini,HT,i and initial                         are commanded and it is simply balancing in place. During IT,
+  toe-to-heel DCMs ξ ini,TH,i are computed. The main difference                            the robot shifts its DCM from between its stance feet to the final
+  is that in (21) instead of tstep,i we use ΔtHT = αHT tstep,i (HT                         DS DCM position ξ eoDS,2 of the upcoming step (see Fig. 6).
+  transition) and ΔtTH = (1 − αHT ) tstep,i (toe-to-heel transition)                       SS and DS state correlate with the phases described in Section
+  as the duration of transition. In this study, we chose the param-                        IV. A timer associated with the walking state machine provides
+  eter αHT as 0.5. The edges around the initial HT-DCMs are now                            the exponential and polynomial interpolators (22) and (28) with
+  rounded via third-order polynomial splines [turquoise curves                             the time in state t. It increases t, until the duration of the cur-
+  in Fig. 6 (right)] to achieve a continuous VRP transition from                           rent state is reached (t ∈ [0, Ts ], where Ts ∈ {TIT , TSS , TDS }),
+  toe to heel during DS. Therefore, the initial and final DS DCM                           which triggers a state transition and resets t (t = 0). After each
+Authorized licensed use limited to: Japan Advanced Institute of Science and Tech. Downloaded on June 06,2026 at 07:40:37 UTC from IEEE Xplore. Restrictions apply.
+ENGLSBERGER et al.: THREE-DIMENSIONAL BIPEDAL WALKING CONTROL BASED ON DIVERGENT COMPONENT OF MOTION                                                                    361
+
+
+
+
+Fig. 9. Comparison of discontinuous (red dashed), CDS (green dash-dotted) and HT (blue solid) trajectory generators. Shown trajectories correspond to a walk
+with the following parameters: tstep = 0.8 s, tDS = 0.2 s, step length 0.5 m, step width 0.2 m, foot length 0.15 m.
+
+DS phase, the state machine checks whether there are more steps
+to take and then decides to switch to stance or the next SS phase.
+   As mentioned in Section III, in our implementation, we dis-
+tinguish between the list of preplanned footsteps (e.g., 100 pre-
+planned footsteps for walking from one room to another) and
+the list of previewed steps. The latter contains only a number of
+steps (typically four, as in Fig. 6), which are considered for the
+DCM reference trajectory. In the beginning of each SS phase,
+the list of previewed steps is updated, and all reference points
+(see Section IV) for the current SS and upcoming DS are com-
+puted. In addition, the polynomial parameter matrix from (27)
+is precomputed. For advanced applications (e.g., online foot-
+adjustment), these computations might be done every control
+                                                                                  Fig. 10. Comparison (top view) of VRP (pink), DCM (blue), and CoM (green)
+cycle, otherwise a once-per-step precomputation is sufficient.                    reference trajectories. Top: discontinuous [22], middle: CDS (Section IV-A),
+                                                                                  bottom: HT (Section IV-B) trajectories.
+D. Resulting Divergent Component of Motion
+Reference Trajectories                                                            decrease the risk of loss of control. One can also observe lower
+   Fig. 9 shows a comparison of the discontinuous, CDS, and HT                    maximum CoM velocities for the CDS and HT trajectories,
+trajectory generators for a four-step sample walk of a bipedal                    which correlates with lower required joint speeds or higher
+robot (find details of the walking task in the caption). For the                  maximum walking speed for given maximum joint velocities.
+CDS and HT trajectories, the force profiles are continuous (as                      The table below shows a quantitative comparison of the
+compared with discontinuous force profiles for the original                       achieved sagittal forces, DCM velocities, and CoM velocities.
+method from Section III) and the maximum absolute of the
+external forces is strongly decreased, resulting in smaller mini-
+                                                                                          Algorithm      F ext, x , max [N ]    ξ˙x , max [ ms ]   ẋ com, max [ ms ]
+mum required joint torques.
+   The maximum DCM velocity (especially in sagittal direction                                            abs.       perc.      abs.       perc.    abs.       perc.
+x) is drastically reduced (see quantitative comparison in the
+                                                                                          discont. DS    190       100%        1.86      100%      0.98      100%
+table below). As the term “DCM” indicates, the DCM velocity                               cont. DS       136       71.6%       1.31      70.4%     0.85      86.7%
+is a measure for how fast one of the robot states (the DCM) is                            cont. DS/HT    90.2      47.5%       1.01      54.3%     0.76      77.6%
+diverging. Although we make use of this divergence to allow
+the robot to dynamically walk (“controlled divergence”), it
+comes with the inherent danger of loss of control if the actual                      Fig. 10 shows a top view for the three different DCM tra-
+interactions of the robot system with its environment differ                      jectory generators (discontinuous, CDS, and HT). Once again
+from the predicted ones. For instance in case of a delayed                        note the discontinuous and continuous trajectories of the VRPs
+landing of the swing foot, the DCM during SS may overshoot                        (pink). In addition, note that the DCM finally comes to a stop at
+out of the previewed (DS) support polygon, which may result                       the center of the supporting feet. Thus, the recursion from Sec-
+in unrecoverable instability of the robot. Thus, the lower                        tion III starts from ξ d,eos,N −1 = (r vrp,d,N −1 + r vrp,d,N )/2,
+DCM velocities observed for the CDS and HT trajectories                           when less than four steps are previewed.
+Authorized licensed use limited to: Japan Advanced Institute of Science and Tech. Downloaded on June 06,2026 at 07:40:37 UTC from IEEE Xplore. Restrictions apply.
+  362                                                                                             IEEE TRANSACTIONS ON ROBOTICS, VOL. 31, NO. 2, APRIL 2015
+
+
+
+         V. THREE-DIMENSIONAL DIVERGENT COMPONENT                                    VI. ANALYSIS OF ROBUSTNESS OF DIVERGENT COMPONENT
+                OF MOTION TRACKING CONTROL                                                            OF MOTION CONTROL
+
+    To track the desired DCM trajectory, we aim at a closed-loop                      In Section V, we introduced a nominally asymptotically stable
+  dynamics of the form                                                             DCM tracking controller. In the following sections, we examine
+                                                                                   its robustness with respect to:
+                          ξ̇ − ξ̇d = −kξ (ξ − ξd )                        (31)
+                                                                                    1) CoM error,
+                             ėξ                        eξ                            2) constant external perturbation (force),
+  which is stable for kξ > 0 (DCM error eξ converges asymptoti-                       3) unknown force lag,
+  cally). As the DCM error eξ converges asymptotically, also the                      4) error in total mass estimation.
+  commanded VRP r vrp and its corresponding eCMP r ecm p con-                      By combining (18) and (32), the total commanded force acting
+  verge to their desired values. This desired dynamics is realized                 on the CoM can be expressed as
+  exactly by a DCM tracking control law of the form                                                    m̂
+                                                                                             Fc =       (x̂ − ξ̂ − kξ b (ξ̂ − ξ d ) + b ξ̇ d )            (36)
+                                                                                                       b2
+                        Δzvrp                  Δzvrp
+     r vrp = ξ + kξ             (ξ − ξd ) −          ξ̇d . (32)
+                          g                      g                                 where m̂, x̂, and ξ̂ denote the estimated mass, CoM position,
+                                                                                   and DCM position, respectively. Note that throughout this sec-
+  Note that (32) only stabilizes the unstable DCM dynamics, with-                  tion, we substituted the term Δzvrp /g by b (as in the deriva-
+  out influencing the naturally stable CoM dynamics (16). The                      tions) to keep the equations clear and compact. Equation (36)
+  closed-loop dynamics has the form                                                returns the desired (total, i.e., sum of gravitational and exter-
+                                                  
+              ẋ        − Δ zgv r p I        g
+                                                    I   x                          nal) force F c (“c” stands for “control”), which ideally results
+                                           Δ zv r p
+                  =                                                                in the desired tracking behavior of the DCM. The commanded
+              ξ̇              0           −kξ I         ξ                          external force can be found as F ext,c = F c − F g . In the fol-
+                      
+                                                feedback                           lowing, we will assume m̂ = m, x̂ = x, and ξ̂ = ξ (perfect
+                                                                               model/measurements), if not stated differently.
+                                   0        0        ξd
+                         +                                     .          (33)        Guaranteeing system stability is the most important goal of
+                                 kξ I       I        ξ̇d                           a controller. Yet, for some underactuated systems, such as a
+                                                                                  bipedal walker, it can be disadvantageous to have imaginary
+                                       feedforward
+                                                                                   parts of the system eigenvalues and thus overshooting behav-
+  Here, I and 0 denote 3 × 3 unit and zero matrices. Since                         ior of the controller. Therefore, we will—where needed—also
+  the eigenvalues of the system matrix are stable for kξ > 0 and                   examine this issue and provide design rules.
+  the feedforward terms ξ d and ξ˙d are bounded (see Fig. 9),                         1) Robustness w.r.t. CoM Error: Here, we examine the in-
+  the preconditions for BIBO stability are fulfilled. The system                   fluence of an error in the CoM estimate on the stability of the
+  matrix is time-invariant, which is an advantage compared with                    proposed DCM controller (36). Such an error can occur, when
+  [19]. This stability analysis neglects physical limitations such                 the robot model is inaccurate or when the robot is carrying a load
+  as limited base of support (see Section VII).                                    of unknown mass properties. The measured CoM position is
+     With (32) and (17), we find the desired external force as
+                  mg                                T                                                           x̂ = x + Δx                               (37)
+       F ext,d =       (x − (r vrp − 0 0 Δzvrp )).             (34)
+                 Δzvrp                                                            where Δx denotes the CoM error. As the CoM position error
+                                                      r ecmp, c
+                                                                                   Δx may not be constant, the estimated CoM velocity becomes
+  Note that the only equations that are finally needed are (21)–                   x̂˙ = ẋ + Δẋ. Using the definition of the DCM (3), we find the
+  (23) (or the corresponding equations from Section IV) for 3-D                    following correlation between the estimated and real DCM:
+  DCM trajectory generation and (32) and (34) for force-based
+  DCM tracking control. They can be computed in real time on                                                ξ̂ = ξ + Δx + b Δẋ.                            (38)
+  any computer. The main design parameters are “average CoM
+                                                                                   Inserting (37) and (38) into the control law (36) and setting
+  height” Δzvrp , DCM tracking gain kξ and time per step tstep .
+                                                                                   F = F c in (5) results in the following closed-loop dynamics:
+     Remark 5: For constant desired
+                                  VRPs, the desired DCM ve-                                   1                                 
+  locity with (15) becomes ξ̇ d = Δ zgv r p (ξ d − r vrp,d,1 ). Using                    ẋ       −b I       1
+                                                                                                                      x         0    0 ξd
+                                                                                                             b I
+  this, the DCM tracking control law (32) becomes                                            =                            +
+                                                                                          ξ̇         0     −kξ I      ξ       kξ I I     ξ̇d
+                                                                                                                                 
+                                       Δzvrp                                                           0              0          Δx
+         r vrp = r vrp,d,1 + (1 + kξ         )(ξ − ξ d ).                 (35)
+                                        g                                                      +                                     .      (39)
+                                                                   eξ                                −kξ I −(kξ b + 1) I         Δẋ
+
+  This shows that the commanded VRP deviates from the nominal                      The dynamics matrix is unchanged compared with (33). Thus,
+  VRP r vrp,d,1 in case of perturbations. Equation (35) will be used               for bounded CoM errors Δx and Δẋ and DCM references ξ d
+  in the method for step adjustment (see Fig. 13).                                 and ξ̇ d , the preconditions for BIBO stability are fulfilled.
+
+Authorized licensed use limited to: Japan Advanced Institute of Science and Tech. Downloaded on June 06,2026 at 07:40:37 UTC from IEEE Xplore. Restrictions apply.
+ENGLSBERGER et al.: THREE-DIMENSIONAL BIPEDAL WALKING CONTROL BASED ON DIVERGENT COMPONENT OF MOTION                                                                 363
+
+
+
+
+Fig. 11. Left and mid: Typical course of eigenvalues (real/imaginary parts), Vertical lines denote critical values of kf . right: Critical values for k f , as a function
+of the DCM gain k ξ . Plotted for b = 0.2856 s (corresponds to Δzv rp = 0.8 m).
+
+ If a constant CoM offset Δx is assumed, the dynamics of the                          control law (36), we find the following closed-loop dynamics:
+DCM error eξ = ξ − ξ d has the following solution
+                                                                                          ⎡        ⎤    ⎡                                              ⎤⎡ ⎤
+                                                                                              ẋ            − 1b I           1
+                                                                                                                             b I                    0     x
+                eξ (t) = −Δx + e−k ξ t (eξ ,0 + Δx)                         (40)         ⎢ ⎥      ⎢                                                   ⎥⎢ ⎥
+                                                                                          ⎢ ξ̇ ⎥ = ⎢ − 1 I                   1                     b   ⎥
+                                          →0                                              ⎣ ⎦      ⎣ b                       b I                   m I ⎦⎣ ξ ⎦
+                                                                                                     m kf                m k (1+k b)
+where eξ ,0 denotes the initial DCM error. Then, eξ tends toward                           Ḟ         b2  I             − f b2 ξ I              −kf I          F
+a stationary error eξ ,stat = −Δx for t → ∞.                                                         ⎡                                    ⎤
+   2) Robustness w.r.t. Unknown External Perturbation: In this                                             0                      0         
+                                                                                                     ⎢                                    ⎥ ξd
+section, we examine the effect of an unknown constant external                                     +⎣⎢     0                      0       ⎥     .                  (45)
+                                                                                                                                          ⎦
+force ΔF onto the closed-loop dynamics. The total force F ,                                                   m kξ kf         m kf
+                                                                                                                                            ξ̇d
+acting on the robot’s CoM, is composed of the control force F c                                                  b      I      b      I
+and the external perturbation:
+                                                                                      We provide analytic expressions for two critical values of kf .
+                              F = F c + ΔF .                                 (41)     The first one, kf ,crit,stab , is the limit for asymptotic stability of the
+                                                                                      system (all eigenvalues stable for kf > kf ,crit,stab ). The second
+With (4), (5), (41), and (36), the closed-loop dynamics becomes
+                                                                                      one, kf ,crit,imag , is a limit which assures all eigenvalues are real
+                  1                 
+           ẋ        −b I       1
+                                         x                                            for kf > kf ,crit,imag .
+                                b I
+                =                                                                        Fig. 11 (left and mid) shows the typical variation of the
+           ξ̇           0     −kξ I      ξ                                            three eigenvalues for different force-dynamics constant kf . One
+                                                                                eigenvalue is stable for kf > 0, while the other two are unstable
+                         0     0 ξd            0
+                   +                     + b        ΔF .    (42)                      for kf < kf ,crit,stab . We find kf ,crit,stab as
+                        kξ I I       ξ̇d      m I
+
+The dynamics matrix is unchanged compared with (33); there-                                                                          kξ
+                                                                                                                kf ,crit,stab =            .                       (46)
+fore, the eigenvalues are stable for kξ > 0 and b > 0. The dy-                                                                    1 + kξ b
+namics of the DCM error eξ = ξ − ξ d has the solution
+                                                                                      Fig. 11 (right) correlates kf ,crit,stab with kξ .
+                     b ΔF                                b ΔF                            Remark 6: kf ,crit,stab converges to an upper limit of 1b for
+            eξ (t) =      + e−k ξ t             eξ ,0 −                     (43)
+                     m kξ
+                                       →0
+                                                         m kξ                         kξ → ∞; therefore, for every choice of kξ the system is guar-
+                                                                                      anteed to be stable if kf > 1b . Otherwise, it has to be assured
+eξ ,0 is the initial DCM error. eξ tends toward a stationary error                                                  k
+                                                                                      that kξ < kξ ,max,stable = 1−kf f b . Thus, for each kf > 0 a small
+eξ ,stat = b ΔF /(m kξ ) for t → ∞. Then, the effect of (36) is
+                                                m k                                   enough DCM gain kξ can be found such that the system is stable.
+equivalent to a linear spring of stiffness c ξ = b ξ .                                Higher DCM gains lead to instability.
+   3) Robustness w.r.t. Unknown Force Lag: In real world robotic                         Remark 7: In case all eigenvalues of system (45) are stable,
+systems, the commanded force can often not be created instan-                         there is no steady-state error (i.e., x = ξ = ξ d ).
+taneously, but is subject to a lag. To examine this effect, we                           We will now present the second critical value for kf , such
+model the force dynamics as                                                           that for kf > kf ,crit,imag all eigenvalues are real. For fast force
+                           Ḟ = −kf (F − F c )                               (44)     dynamics (high kf ), three real eigenvalues exist. Below a critical
+                                                                                      value (kf < kf ,crit,im ag ), only one real eigenvalue exists. For
+where F and F c denote the real and commanded forces, and                             the limit case kf = kf ,crit,im ag the system has one single and
+kf > 0. Combining (16), (5), and (44) and applying the DCM                            one double real eigenvalue [see also Fig. 11 (left)]. With some
+
+Authorized licensed use limited to: Japan Advanced Institute of Science and Tech. Downloaded on June 06,2026 at 07:40:37 UTC from IEEE Xplore. Restrictions apply.
+  364                                                                                              IEEE TRANSACTIONS ON ROBOTICS, VOL. 31, NO. 2, APRIL 2015
+
+
+
+                                                                                      In order for λ1,2 to have imaginary parts (see Fig. 12), the
+                                                                                    radicand of (51) has to be negative, which is fulfilled by
+                                                                                                                                               2
+                                                                                                                                  1 − kξ b
+                                                                                                    dm < dm ,krit,imag = −                         .        (52)
+                                                                                                                                  1 + kξ b
+                                                                                    Equation (52) has a maximum of dm ,krit,imag = 0 for kξ = 1b ,
+                                                                                    i.e., for this choice of kξ , the eigenvalues have imaginary parts
+                                                                                    even for a slightly underestimated mass.
+
+                                                                                          VII. FORCE MAPPING AND FEASIBILITY ASSURANCE
+                                                                                       This section is meant to provide an outline of how the desired
+                                                                                    external force from (34) can be mapped to feasible command
+  Fig. 12.   Influence of mass estimate error on eigenvalues (real versus imag.).
+                                                                                    outputs. In the unperturbed case, our control framework pro-
+                                                                                    duces desired external forces which intersect with the nominal
+  algebraic analysis, we find the critical value as                                 eCMP and the CoM at all times so that they comply with the
+                                                                                    contact constraints very well. Yet, in case of perturbations, the
+                                  2 − 3d − 3d2 + 2d3 + 2w                           desired forces for DCM tracking are not guaranteed to be fea-
+               kf ,crit,im ag =                                             (47)
+                                         b(1 − d)2                                  sible. This poses the challenge of finding the optimal control
+                                                                                    outputs, which best fulfill the desired tasks (e.g. contact force
+  where d = kξ b and w stands for                                                   control) while being feasible. One option for finding optimal
+                                                                                   control outputs is quadratic programming (QP) [29], [30]. In
+       w = 1 − 3d + 6d2 − 7d3 + 6d4 − 3d5 + d6 .                            (48)    the following, one possible QP formulation for mapping de-
+                                                                                    sired forces to feasible control outputs is outlined:2
+  In Fig. 11 (right), kf ,crit,im ag is plotted over kξ .
+      Remark 8: The analysis presented in this section may also be                     min. ΔF ext 2WF + Δr(q̈, τ , ρ)2Wr
+                                                                                       q̈,τ ,ρ
+  of interest when designing a (first order) filter for the controller
+  implementation, which might be beneficial in real-world control                       s.t. M q̈ + n = S T τ + Jc T Wc                       (eq. of motion)
+  applications suffering from severe noise. The critical values                                  J q̈ + J˙c q̇ = 0                       (contact constraint)
+  kf ,crit,stab and kf ,crit,im ag can be used to estimate how much                              c
+                                                                                                      ẍc
+  filtering is allowed without producing the mentioned undesirable
+  effects (instability and oscillations).                                                        Wc = Q ρ
+      4) Robustness w.r.t. Error in Mass Estimate: In this section,
+                                                                                                 τ ≤τ ≤τ
+  we examine how an inaccurate estimation of the robot’s mass
+  affects the stability of the DCM controller (36). For a mass error                             0 ≤ ρ ≤ ρ.                                                 (53)
+  Δm = dm m, the estimated mass is
+                                                                                    The base link and joint accelerations q̈, the joint torques τ ,
+                      m̂ = m + Δm = (1 + dm ) m.                            (49)    and the contact force magnitudes ρ are used as optimization
+                                                                                    variables. As in [30], the friction cones in the robot’s feet are
+  Combining (16) and (5) and using (49) in the DCM control law                      approximated by base vectors, such that the contact wrenches
+  (36), we find the following closed-loop dynamics:                                 W c can be computed from ρ via the adjoint Q. Equation (53)
+                 1                                                            minimizes the norm of the force error ΔF ext and all other
+         ẋ         −b I               1
+                                       b I             x                            task errors Δr(q̈, τ , ρ) (tasks may include, e.g., desired spatial
+              = d                                                                   accelerations of the feet and desired body posture), while feasi-
+          ξ̇          b I
+                      m
+                            (−kξ − (kξ + b ) dm ) I
+                                           1
+                                                       ξ
+                                                                                bility is assured. The diagonal matrices W F and W r allow to
+                             0               0       ξd                             weight the different tasks. The external force error ΔF ext can
+                  +                                      . (50)                     be computed as
+                       (1 + dm ) kξ I (1 + dm ) I    ξ̇d
+                                                                                                            ΔF ext = A Wc −F ext,d .                        (54)
+  The corresponding eigenvalues are                                                                                  
+                                                                                                                         F ext
+                             
+                     1                                                              Here, A denotes the adjoint mapping of the contact wrenches
+            λ1,2 = − (a ± a2 − 4 kξ b (1 + dm )                             (51)
+                    2b                                                              W c to the external force F ext acting on the CoM. F ext,d is
+  where a = (1 + dm )(1 + kξ b). Simple analysis shows that the                     the desired external force, provided by (34). The first equality
+  eigenvalues can only become positive if kξ < 0 or dm < −1                         constraint in (53) denotes the robot’s equation of motion. M
+  (total estimated mass smaller than zero) holds. For a positive
+  DCM gain and any estimation of a positive mass (self-evident),                     2 IHMC uses a similar approach to control Atlas [29] (see Section VIII-B).
+  the system is guaranteed to be stable.                                            QP-based whole body control for TORO [31] is part of our ongoing research.
+
+
+Authorized licensed use limited to: Japan Advanced Institute of Science and Tech. Downloaded on June 06,2026 at 07:40:37 UTC from IEEE Xplore. Restrictions apply.
+ENGLSBERGER et al.: THREE-DIMENSIONAL BIPEDAL WALKING CONTROL BASED ON DIVERGENT COMPONENT OF MOTION                                                         365
+
+
+
+
+                                                                                  Fig. 14. Prismatic inverted pendulum simulation. Top: desired (black) and
+                                                                                  real DCMs, Bottom: desired (point foot position, black) and real eCMPs.
+Fig. 13.   Appropriate step adjustment on 3-D ground surface.
+                                                                                  eCMPs “above” the CoM are projected onto the CoM itself,
+                                                                                  resulting in zero external force (i.e., free-falling robot).
+denotes the inertia matrix, the vector n encodes Corioli, cen-                        To compensate for the lack of controllability, the robot adjusts
+trifugal and gravitational torques, S is the actuation matrix, and                its target location for the subsequent step. Due to the nonlinear-
+J c is the contact Jacobian. The second equality constraint en-                   ity of (55), the current state is numerically integrated forward
+forces the contact constraint, i.e., ẍc = 0. The operators • and •               to provide estimates for the initial DCM ξ ini,2,est and CoM
+in the inequality constraints denote lower and upper limits. The                  xini,2,est at the step transition. Reordering (21), we compute the
+contact force magnitudes ρ are constraint to be positive, such                    ideal VRP r ∗vrp,2,d (and the corresponding eCMP r ∗ecm p,2,d ),
+that the unilaterality constraint is ensured. The resulting optimal               which would shift the DCM from the estimated initial DCM
+joint accelerations q̈ ∗ or torques τ ∗ may be commanded to the                   ξ ini,2,est to the final desired DCM ξ eos,2,d of that step within the
+robot. Note: due to the inequality constraints, global stability, as              next stepping time (dashed blue line in Fig. 13). The intersec-
+shown for the underlying control law (32), cannot be guaranteed                   tion r ecm p,2,a of the line xini,2,est -to-r ∗ecm p,2,d with the ground
+for underactuated robots.                                                         is chosen as target location for the adjusted step. It is used as
+                                                                                  current foot location rf ,1 (see Section III) at the support transi-
+               VIII. SIMULATIONS AND EXPERIMENTS                                  tion (see step updater block in Fig. 16). The adjusted nominal
+                                                                                  VRP r vrp,2,a is found Δzvrp further above. With r vrp,2,a and
+A. Prismatic Inverted Pendulum Simulations (Point Mass)                           ξ eos,2,d , the desired initial DCM ξ ini,2,d is computed via (21).
+   To demonstrate the performance of the methods proposed in                      Now, the adjusted DCM reference (solid blue line in Fig. 13) is
+Sections III and V, we carried out simulations based on the Pris-                 computed via (22) and (23).
+matic Inverted Pendulum model [23] (robot is modeled as point                         This step adjustment has two beneficial properties: 1)
+mass with two massless point feet). We assume instantaneous                       Since the initial commanded eCMP r ecm p,c,ini [computed
+impact-free transitions between SS phases (no DS). Fig. 15                        from the initial DCM error Δξ ini,2 via (35) and (11)]
+shows a screenshot of the simulation. First, we preplan desired                   is perfectly in the actuated direction (line CoM-to-foot),
+footprints (also applicable for online planned foot locations)                    good convergence in the beginning of the subsequent step
+on a 3-D ground surface of known geometry. The methods for                        is assured. 2) If the DCM error converges to zero, the
+planning and real-time control are exactly the ones described in                  commanded eCMP becomes consistent with the point-foot
+Sections III and V. Due to the model assumptions (point mass                      constraint.
+and point foot), only the direction CoM-to-foot is feasible for the                   In the simulation shown in Figs. 14 and 15, the stepping time
+external forces, while the other two spatial directions are unac-                 was set to 0.5 s. The modeled mass was 60 kg. The approximate
+tuated (robot follows its unstable natural dynamics). Therefore,                  “average height” of the CoM over the ground was set to Δzvrp =
+the desired eCMP r ecmp,c has to be projected via                                 0.8 m. The surface height varied between plus 50 cm and minus
+                                                                                  10 cm. An unknown lateral disturbance of 58.86 N (10% of
+                r ecmp,f = x + ux,f uTx,f (r ecmp,c − x)                 (55)     robot’s weight)—active from t = 2.25 s till t = 6.75 s—was
+                                                                                  perturbing the robot. Additionally, at t = 2.75 s and t = 3.75 s,
+where r ecmp,f is the best feasible eCMP and ux,f is the unit                     the robot suffered lateral and vertical pushes, each resulting in
+vector pointing from the CoM to the point foot. To comply with                    a sudden velocity change of 1 m/s. The robot was well able to
+the constraint that the feet can only push the CoM off, desired                   compensate for the perturbations. After the perturbations, the
+Authorized licensed use limited to: Japan Advanced Institute of Science and Tech. Downloaded on June 06,2026 at 07:40:37 UTC from IEEE Xplore. Restrictions apply.
+  366                                                                                              IEEE TRANSACTIONS ON ROBOTICS, VOL. 31, NO. 2, APRIL 2015
+
+
+
+
+  Fig. 15. Simulation of a prismatic inverted pendulum [23]. Walking direction: left to right. The biped is modeled as point mass with two point feet. The red lines
+  denote a lateral disturbance corresponding to 10% of the robot’s weight. The pink lines denote a horizontal and a vertical push, each corresponding to a sudden
+  velocity change of 1 m/s. The black points on the ground denote the preplanned footstep locations.
+
+
+
+
+  Fig. 16.   Overall control framework (step adjustment is only implemented for prismatic inverted pendulum simulation).
+
+  desired foot locations were tracked very well after a couple of                   Atlas robot accomplished to get full marks for the terrain task,
+  steps. Note that in this simulation neither a finite-sized foot nor               which was composed of ramps, stairs, and inclined stairs [see
+  torques around the CoM were available, showing the robustness                     Fig. 19 (right)]. Fig. 20 shows an experimental result of Atlas
+  of the proposed control laws and step adjustment method.                          walking on flat ground while using the CDS trajectory generator
+     Other simulation setups including (unknown) constant and                       (from Section IV-A). The plot shows a series of seven steps. It
+  impulsive perturbations in different directions as well as mass                   displays estimated and desired eCMP and DCM trajectories in x
+  estimation errors also showed a very robust performance of the                    (forward) and y (sideward) direction. The estimated DCM and
+  simulated robot. The robustness increases for shorter times per                   eCMP were attained via a Kalman filter [29] and by mapping
+  step tstep and bigger DCM gains kξ . Fig. 16 shows the overall                    joint torques to ground reaction forces. Apart from deviations
+  control framework used for the simulation.                                        related to the foot touch-downs, both eCMP and DCM tra-
+                                                                                    jectories are tracked well. The eCMP transition during DS is
+                                                                                    continuous, resulting in continuous leg forces and joint torques.
+  B. Whole-Body Simulations and Experiments
+     The DCM trajectory generators from Section IV and the as-
+                                                                                                    IX. CONCLUSION AND FUTURE WORK
+  sociated DCM feedback control (32) were tested in numerous
+  simulations and experiments with DLR’s humanoid robot TORO                           We have demonstrated a control framework for bipedal walk-
+  [31] and IHMC’s Atlas robot [5].                                                  ing on uneven terrain. We extended the concept of “DCM” [17]
+     We carried out simulations in OpenHRP3 [32] in which                           to 3-D and used it to derive methods for planning and track-
+  TORO walks over a set of stairs (see Fig. 17). The desired                        ing of 3-D DCM trajectories in real-time. We proposed two
+  and real (three-dimensional) DCM and eCMP trajectories are                        DCM trajectory generators for CDS and HT transitions, which
+  shown in Fig. 18. The DCM trajectories are tracked accurately,                    lead to continuous leg forces (and thus joint torques) and allow
+  and the eCMP transitions are smooth during DS.                                    for toe-off motion during DS. An asymptotically stable DCM
+     During the preparations for DARPA’s Virtual Robotics Chal-                     tracking controller was proposed, and its robustness with respect
+  lenge (VRC) [29], the CDS trajectory generator (Section IV-A)                     to model uncertainties was thoroughly examined. Additionally,
+  was first developed and subsequently evolved into the HT tra-                     we outlined a possible QP formulation which assures feasibility
+  jectory generator (Section IV-B). Based on the latter, the sim-                   of the finally commanded control outputs. Moreover, we intro-
+  ulated Atlas robot could achieve a maximum step length of up                      duced a method for step adjustment on uneven terrain, which
+  to 70 cm [see Fig. 19 (left)] in both IHMC’s simulation envi-                     results in robust walking of highly underactuated robot models.
+  ronment [33] and the official VRC simulator Gazebo [34]. The                      The capabilities of the control framework were demonstrated
+  algorithms described in this paper were also used for the DARPA                   in simulations and experiments. The derivation of the trajec-
+  Robotics Challenge Trials 2013 [35]. Amongst others, IHMC’s                       tory generators and controllers was facilitated by the simplicity
+
+Authorized licensed use limited to: Japan Advanced Institute of Science and Tech. Downloaded on June 06,2026 at 07:40:37 UTC from IEEE Xplore. Restrictions apply.
+ENGLSBERGER et al.: THREE-DIMENSIONAL BIPEDAL WALKING CONTROL BASED ON DIVERGENT COMPONENT OF MOTION                                                         367
+
+
+
+
+                                                                                  Fig. 19. Left: Atlas robot [5] doing 70 cm steps in IHMC’s simulation envi-
+                                                                                  ronment (SimulationConstructionSet [33]) using toe-off motion. Right: Physical
+                                                                                  Atlas robot walking over cinder blocks during DRC Trials.
+Fig. 17. OpenHRP3 simulation [32] of DLR’s humanoid robot TORO.
+Walking over a set of stairs of variable height. (step height differences:
+[+12, +12, +12, −12, −12, −12, +10, +5, +3, −18] cm).
+
+
+
+
+                                                                                  Fig. 20. Experimental results of IHMC’s Atlas robot walking during DRC
+                                                                                  Trials. Pink/red: estimated/desired eCMP, blue/black: estimated/desired DCM.
+
+Fig. 18. OpenHRP3 simulation of humanoid robot TORO. Top: desired
+(black) and real DCMs, Bottom: desired (black) and real eCMPs.
+                                                                                                            ACKNOWLEDGMENT
+                                                                                     J. Englsberger would like to thank J. Pratt and his colleagues
+of the DCM dynamics (first order). The proposed DCM-based                         at IHMC’s robotics laboratory for welcoming him for a three-
+walking control framework stands out with regard to compre-                       month research visit during DARPA’s VRC in 2013.
+hensibleness and low computational cost.
+   Our future work includes the use of the proposed control                                                         REFERENCES
+strategies on DLR’s humanoid TORO [31]. In particular, we                          [1] S. Dubowsky and E. Papadopoulos, “The kinematics, dynamics, and con-
+plan to embed the proposed DCM-based walking controllers into                          trol of free-flying and free-floating space robotic systems,” IEEE Trans.
+an inverse dynamics-based whole-body control framework and                             Robot. Autom., vol. 9, no. 5, pp. 531–543, Oct. 1993.
+                                                                                   [2] P.-B. Wieber, “Holonomy and nonholonomy in the dynamics of articulated
+to examine its robustness. That way our currently admittance-                          motion,” Fast Motions in Biomechanics and Robotics (Lecture Notes in
+based walking will evolve to force-controlled walking (TORO                            Control and Information Sciences), vol. 340. Berlin, Germany: Springer,
+can be torque-controlled), which we presume to be more robust                          2006, pp. 411–425.
+                                                                                   [3] T. Sugihara, Y. Nakamura, and H. Inoue, “Realtime humanoid motion gen-
+due to its compliant behavior. Also, we plan to work on walking                        eration through ZMP manipulation based on inverted pendulum control,”
+on uneven ground and push recovery.                                                    in Proc. IEEE Int. Conf. Robot. Autom., 2002, pp. 1404–1409.
+
+
+Authorized licensed use limited to: Japan Advanced Institute of Science and Tech. Downloaded on June 06,2026 at 07:40:37 UTC from IEEE Xplore. Restrictions apply.
+  368                                                                                                IEEE TRANSACTIONS ON ROBOTICS, VOL. 31, NO. 2, APRIL 2015
+
+
+
+   [4] S. Kajita, F. Kanehiro, K. Kaneko, K. Fujiwara, K. Harada, K. Yokoi,           [27] M. B. Popovic, A. Goswami, and H. Herr, “Ground reference points in
+       and H. Hirukawa, “Biped walking pattern generation by using preview                 legged locomotion: Definitions, biological trajectories and control impli-
+       control of zero-moment point,” in IEEE Int. Conf. Robot. Autom., 2003,              cations,” Int. J. Robot. Res., vol. 24, no. 12, pp. 1013–1032, 2005.
+       pp. 1620–1626.                                                                 [28] J. Englsberger, T. Koolen, S. Bertrand, J. Pratt, C. Ott, and A. Albu-
+   [5] Atlas—the agile anthropomorphic robot. (2015). [Online]. Available:                 Schäffer, “Trajectory generation for continuous leg forces during double
+       http://www.bostondynamics.com/robot_Atlas.html                                      support and heel-to-toe shift based on divergent component of motion,” in
+   [6] M. Vukobratovic and Y. Stepanenko, “On the stability of anthropomorphic             Proc. IEEE/RSJ Int. Conf. Intell. Robots Syst., 2014, pp. 4022–4029.
+       systems,” Math. Biosci., vol. 15, pp. 1–37, 1972.                              [29] T. Koolen, J. Smith, G. Thomas, S. Bertrand, J. Carff, N. Mertins,
+   [7] K. Mitobe, G. Capi, and Y. Nasu, “Control of walking robots based                   D. Stephen, P. Abeles, J. Englsberger, S. McCrory, et al., “Summary
+       on manipulation of the zero moment point,” Robotica, vol. 18, no. 6,                of team ihmc’s virtual robotics challenge entry,” in Proc. Int. Conf. Hu-
+       pp. 651–657, 2000.                                                                  manoid Robots, 2013, pp. 307–314.
+   [8] B. Stephens and C. Atkeson, “Push recovery by stepping for humanoid            [30] L. Righetti, J. Buchli, M. Mistry, M. Kalakrishnan, and S. Stefan, “Optimal
+       robots with force controlled joints,” in Proc. IEEE-RAS Int. Conf. Hu-              distribution of contact forces with inverse dynamics control,” Int. J. Robot.
+       manoid Robots, 2010, pp. 52–59.                                                     Res., vol. 32, no. 3, pp. 280–298, 2013.
+   [9] P.-B. Wieber, “Trajectory free linear model predictive control for stable      [31] J. Englsberger, A. Werner, C. Ott, B. Henze, M. A. Roa, G. Garofalo,
+       walking in the presence of strong perturbations,” in Proc. IEEE-RAS Int.            R. Burger, A. Beyer, O. Eiberger, K. Schmid, and A. Albu-
+       Conf. Humanoid Robots, 2006, pp. 137–142.                                           Schffer,“Overview of the torque-controlled humanoid robot toro,” in
+  [10] K. Nishiwaki and S. Kagami, “Online walking control system for hu-                  IEEE-RAS Int. Conf. Humanoid Robots, pp. 916–923, 2014.
+       manoids with short cycle pattern generation,” Int. J. Robot. Res., vol. 28,    [32] F. Kanehiro, K. Fujiwara, S. Kajita, K. Yokoi, K. Kaneko, H. Hirukawa,
+       no. 6, pp. 729–742, 2009.                                                           Y. Nakamura, and K. Yamane, “Open architecture humanoid robotics
+  [11] T. Sugihara, “Standing stabilizability and stepping maneuver in planar              platform,” in Proc. IEEE Int. Conf. Robot. Autom., 2002, pp. 24–30.
+       bipedalism based on the best COM-ZMP regulator,” in Proc. IEEE Int.            [33] “Simulation construction set—IHMC’s simulation environment for hu-
+       Conf. Robot. Autom., 2009, pp. 1966–1971.                                           manoid robots. (2015). [Online]. Available: http://ihmc.us/groups/scs/
+  [12] S. Kajita, M. Morisawa, K. Miura, S. Nakaoka, K. Harada, K. Kaneko,            [34] Gazebo—a multi-robot simulator for outdoor environments. (2015). [On-
+       F. Kanehiro, and K. Yokoi, “Biped walking stabilization based on linear             line]. Available: http://gazebosim.org
+       inverted pendulum tracking,” in Proc. IEEE/RSJ Int. Conf. Intell. Robots       [35] “Darpa robotics challenge trials 2013. (2015). [Online]. Available:
+       Syst., 2010, pp. 4489–4496.                                                         http://www.theroboticschallenge.org/
+  [13] A. L. Hof, “The ‘extrapolated center of mass’ concept suggests a sim-
+       ple control of balance in walking,” Human Movement Sci., vol. 27,
+       pp. 112–125, 2008.                                                                                        Johannes Englsberger received the Dipl.-Ing. de-
+  [14] J. Pratt, J. Carff, S. Drakunov, and A. Goswami, “Capture point: A step                                   gree in mechanical engineering from Technical Uni-
+       toward humanoid push recovery,” in Proc. IEEE-RAS Int. Conf. Humanoid                                     versity of Munich, Munich, Germany, in 2009. Since
+       Robots, 2006, pp. 200–207.                                                                                then, he has been working toward the Ph.D. degree
+  [15] T. Koolen, T. D. Boer, J. Rebula, A. Goswami, and J. E. Pratt,                                            with the German Aerospace Center (DLR), Institute
+       “Capturability-based analysis and control of legged locomotion. Part 1:                                   of Robotics and Mechatronics, Wessling, Germany.
+       Theory and application to three simple gait models,” Int. J. of Robot. Res.,                                 His research interests include bipedal walking and
+       vol. 31, no. 9, pp. 1094–1113, 2012.                                                                      running control, humanoid whole-body control, and
+  [16] J. E. Pratt, T. Koolen, T. D. Boer, J. Rebula, S. Cotton, J. Carff,                                       mechanical design.
+       M. Johnson, and P. Neuhaus, “Capturability-based analysis and control of
+       legged locomotion, Part 2: Application to m2v2, a lower-body humanoid,”
+       Int. J. Robotics Res., vol. 31, no. 10, pp. 1117–1133, 2012.
+  [17] T. Takenaka, T. Matsumoto, and T. Yoshiike, “Real time motion gen-                                        Christian Ott received the Dipl.-Ing. degree in
+       eration and control for biped robot, 1st report: Walking gait pattern                                     mechatronics from Johannes Kepler University, Linz,
+       generation,” in Proc. IEEE/RSJ Int. Conf. Intell. Robots Syst., 2009,                                     Austria, in 2001 and the Dr.-Ing. degree in control
+       pp. 1084–1091.                                                                                            engineering from Saarland University, Saarbrcken,
+  [18] J. Englsberger, C. Ott, M. A. Roa, A. Albu-Schäffer, and                                                 Germany, in 2005.
+       G. Hirzinger, “Bipedal walking control based on capture point dy-                                             From 2001 to 2007, he was with DLR, Institute
+       namics,” in Proc. IEEE/RSJ Int. Conf. Intell. Robots Syst., 2011,                                         of Robotics and Mechatronics, Wessling, Germany.
+       pp. 4420–4427.                                                                                            From May 2007 to June 2009, he was Project As-
+  [19] J. Englsberger and C. Ott, “Integration of vertical COM motion and angular                                sistant Professor with the Department of Mechano-
+       momentum in an extended capture point tracking controller for bipedal                                     Informatics, University of Tokyo, Tokyo, Japan.
+       walking,” in Proc. IEEE-RAS Int. Conf. Humanoid Robots, 2012, pp.                                         Since then, he has been the Team Leader with the
+       183–189.                                                                       Helmholtz Young Investigators Group for “Dynamic Control of Legged Hu-
+  [20] M. Morisawa, S. Kajita, F. Kanehiro, K. Kaneko, K. Miura, and K. Yokoi,        manoid Robots” at DLR. In January 2014, he became the Head of the Department
+       “Balance control based on capture point error compensation for biped           of Analysis and Control of Advanced Robotic Systems at DLR. His research
+       walking on uneven terrain,” in Proc. IEEE-RAS Int. Conf. Humanoid              interests include nonlinear robot control, flexible joint robots, impedance con-
+       Robots, 2012, pp. 734–740.                                                     trol, and humanoid manipulation.
+  [21] K. Seo, J. Kim, and K. Roh, “Towards natural bipedal walking: Virtual
+       gravity compensation and capture point control,” in Proc. IEEE/RSJ Int.
+       Conf. Intell. Robots Syst., 2012, pp. 4019–4026.
+  [22] J. Englsberger, C. Ott, and A. Albu-Schäffer, “Three-dimensional bipedal                                  Alin Albu-Schäffer received the Graduation degree
+       walking control using divergent component of motion,” in Proc. IEEE/RSJ                                    in electrical engineering from Technical University
+       Int. Conf. Intell. Robots Syst., 2013, pp. 2600–2607.                                                      of Timisoara, Timisoara, Romania, in 1993 and the
+  [23] Y. Zhao and L. Sentis, “A three dimensional foot placement planner for lo-                                 Ph.D. degree in automatic control from the Technical
+       comotion in very rough terrains,” in Proc. IEEE-RAS Int. Conf. Humanoid                                    University of Munich (TUM), Munich, Germany, in
+       Robots, 2012, pp. 726–733.                                                                                 2002.
+  [24] A. D. Kuo, “Energetics of actively powered locomotion using the simplest                                       Since 2012, he has been the Head of the DLR’s
+       walking model,” J. Biomech. Eng., vol. 124, pp. 113–120, 2002.                                             Institute of Robotics and Mechatronics, Wessling,
+  [25] Y. Ogura, K. Shimomura, H. Kondo, A. Morishima, T. Okubo, S. Momoki,                                       Germany. Moreover, he is a Professor at TUM, hold-
+       H. ok Lim, and A. Takanishi, “Human-like walking with knee stretched,                                      ing the Chair for “Sensor based Robotic Systems and
+       heel-contact and toe-off motion by a humanoid robot,” in Proc. IEEE/RSJ                                    Intelligent Assistance Systems” at the Computer Sci-
+       Int. Conf. Intell. Robots Syst., Oct. 2006, pp. 3976–3981.                     ence Department. His research interests include robot design, modeling and
+  [26] J. Slotine and W. Li, “On the adaptive control of robot manipulators,” Int.    control, flexible joint, and variable compliance robots for manipulation and lo-
+       J. Robot. Res., vol. 6, no. 3, pp. 49–59, 1987.                                comotion, physical human–robot interaction, bioinspired robot design.
+
+
+
+
+Authorized licensed use limited to: Japan Advanced Institute of Science and Tech. Downloaded on June 06,2026 at 07:40:37 UTC from IEEE Xplore. Restrictions apply.
